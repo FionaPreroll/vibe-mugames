@@ -6,16 +6,19 @@ import {
   COINS,
   decode,
   encode,
+  FIRE,
   playing,
   SCHNAUZ,
   type SwimMove,
   type SwimReveal,
+  type SwimRules,
   type SwimView,
   score,
   THREE_OF_A_KIND,
 } from '../core/schwimmen'
 import type { TableState } from '../core/table'
-import { t } from '../i18n'
+import { type TextKey, t } from '../i18n'
+import { settings, updateSettings } from '../storage'
 import { type Picker, seatName } from './boards'
 import { cardName, face, suitSymbol } from './cards'
 import { h } from './dom'
@@ -40,15 +43,17 @@ export interface SwimOptions {
   readonly hideOwn: boolean
 }
 
-/** Points as players say them: 30½ for three of a rank. */
+/** Points as players say them: 30½ for three of a rank, 31! and 33 for a Feuer. */
 export function pointsText(points: number): string {
-  return points === THREE_OF_A_KIND ? '30½' : String(points)
+  if (points === THREE_OF_A_KIND) return '30½'
+  return points === SCHNAUZ ? '31!' : String(points)
 }
 
 /** What a hand counts, and in which suit: "21 in ♥", "30½: three of a rank". */
-export function handValue(hand: readonly Card[]): string {
-  const points = score(hand)
+export function handValue(hand: readonly Card[], fire: boolean): string {
+  const points = score(hand, fire)
   if (points === THREE_OF_A_KIND) return t('swimThree')
+  if (points === FIRE) return t('swimFire')
   const suit = bestSuit(hand)
   return t('swimPoints', { n: points, suit: suit === null ? '' : suitSymbol(suit) })
 }
@@ -76,12 +81,12 @@ export function swimHints(
   viewer: number,
   picked: boolean,
 ): string[] {
-  if (swim.winner !== null) return [revealText(state, swim.reveal)]
+  if (swim.winner !== null) return [revealText(state, swim.reveal, swim.rules)]
   const mine = state.seats.indexOf(viewer)
   const name = (seat: number) => seatName(state, seat)
   const lines: string[] = []
   const fresh = swim.turns < playing(swim).length
-  if (fresh && swim.reveal) lines.push(revealText(state, swim.reveal))
+  if (fresh && swim.reveal) lines.push(revealText(state, swim.reveal, swim.rules))
   if (swim.turns > 0) lines.push(lastText(state, swim))
   if (swim.knocker !== null) {
     lines.push(
@@ -122,7 +127,7 @@ function lastText(state: TableState, swim: SwimView): string {
 }
 
 /** How a round ended: who knocked or showed 31, and who lost a coin, or their place. */
-export function revealText(state: TableState, reveal: SwimReveal | null): string {
+export function revealText(state: TableState, reveal: SwimReveal | null, rules: SwimRules): string {
   if (reveal === null) return ''
   const name = (seat: number) => seatName(state, seat)
   const why =
@@ -130,9 +135,12 @@ export function revealText(state: TableState, reveal: SwimReveal | null): string
       ? t('swimEndKnock', { name: name(reveal.by ?? 0) })
       : reveal.why === 'schnauz'
         ? t('swimEndSchnauz', { name: name(reveal.by ?? 0) })
-        : t('swimEndPasses')
+        : reveal.why === 'fire'
+          ? t('swimEndFire', { name: name(reveal.by ?? 0) })
+          : t('swimEndPasses')
+  if (reveal.why === 'fire') return `${why} ${t('swimFireLoses')}`
   if (reveal.losers.length === 0) return `${why} ${t('swimNobodyLoses')}`
-  const low = pointsText(score(reveal.hands[reveal.losers[0] ?? 0] ?? []))
+  const low = pointsText(score(reveal.hands[reveal.losers[0] ?? 0] ?? [], rules.fire))
   const names = reveal.losers.map(name).join(', ')
   return `${why} ${t(reveal.losers.length === 1 ? 'swimLoses' : 'swimLoseAll', { names, n: low })}`
 }
@@ -187,7 +195,7 @@ export function swimView(state: TableState, swim: SwimView, options: SwimOptions
           h(
             'p',
             { class: 'swim-label muted' },
-            hidden ? t('yourCards') : `${t('yourCards')}: ${handValue(swim.hand)}`,
+            hidden ? t('yourCards') : `${t('yourCards')}: ${handValue(swim.hand, swim.rules.fire)}`,
           ),
           hidden
             ? h(
@@ -249,8 +257,10 @@ export function swimView(state: TableState, swim: SwimView, options: SwimOptions
       middleArea,
       handArea,
       actions.length > 0 ? h('div', { class: 'buttons swim-buttons' }, ...actions) : null,
-      swim.reveal ? lastRound(state, swim.reveal, swim.turns < playing(swim).length || over) : null,
-      swimHelp(),
+      swim.reveal
+        ? lastRound(state, swim, swim.reveal, swim.turns < playing(swim).length || over)
+        : null,
+      swimHelp(swim.rules),
     ),
   ]
 }
@@ -294,7 +304,12 @@ function coinList(state: TableState, swim: SwimView): HTMLElement {
 }
 
 /** Every hand of the round before, with what it counted; those who lost marked. */
-function lastRound(state: TableState, reveal: SwimReveal, open: boolean): HTMLElement {
+function lastRound(
+  state: TableState,
+  swim: SwimView,
+  reveal: SwimReveal,
+  open: boolean,
+): HTMLElement {
   return h(
     'details',
     { class: 'card-help swim-reveal', open },
@@ -317,11 +332,7 @@ function lastRound(state: TableState, reveal: SwimReveal, open: boolean): HTMLEl
                 } as Partial<HTMLSpanElement>,
                 ...hand.map((card) => h('span', { class: 'card mini' }, ...face(card, false))),
               ),
-              h(
-                'span',
-                { class: 'points' },
-                score(hand) === SCHNAUZ ? '31!' : pointsText(score(hand)),
-              ),
+              h('span', { class: 'points' }, pointsText(score(hand, swim.rules.fire))),
             ),
       ),
     ),
@@ -346,7 +357,7 @@ function ownToggle(picker: Picker): HTMLElement {
 let helpOpen = true
 
 /** What the cards count and what each move does, for players learning the game. */
-function swimHelp(): HTMLElement {
+function swimHelp(rules: SwimRules): HTMLElement {
   const details = h(
     'details',
     { class: 'card-help swim-help', open: helpOpen },
@@ -356,13 +367,82 @@ function swimHelp(): HTMLElement {
       {},
       h('li', {}, t('swimHelpPoints')),
       h('li', {}, t('swimHelpThree')),
+      rules.fire ? h('li', {}, t('swimHelpFire')) : null,
       h('li', {}, t('swimHelpMoves')),
-      h('li', {}, t('swimHelpKnock')),
+      h('li', {}, t(rules.knockFirst ? 'swimHelpKnock' : 'swimHelpKnockLater')),
       h('li', {}, t('swimHelpLose', { coins: COINS })),
+      h('li', {}, t(rules.tieSafe ? 'swimHelpTieSafe' : 'swimHelpTieAll')),
     ),
   )
   details.addEventListener('toggle', () => {
     helpOpen = details.open
   })
   return details
+}
+
+/** The rules that can be chosen, each with its text in the dialog. */
+const RULE_TEXTS: readonly (readonly [keyof SwimRules, TextKey])[] = [
+  ['tieSafe', 'swimRuleTieSafe'],
+  ['fire', 'swimRuleFire'],
+  ['knockFirst', 'swimRuleKnockFirst'],
+]
+
+/**
+ * The rules of Schwimmen to choose, for whoever keeps the table, in a dialog over the chooser:
+ * each switch is remembered on this device at once, and `start` begins a game with them.
+ */
+export function showSwimRules(start: (() => void) | null): HTMLElement {
+  document.querySelector('.modal.swim-rules')?.remove()
+  const close = () => modal.remove()
+  const switches = RULE_TEXTS.map(([rule, text]) => {
+    const input = h('input', {
+      type: 'checkbox',
+      checked: settings().swimRules[rule],
+      onchange: () => {
+        updateSettings({ swimRules: { ...settings().swimRules, [rule]: input.checked } })
+      },
+    })
+    return h('label', { class: 'toggle' }, input, h('span', {}, t(text)))
+  })
+  const modal = h(
+    'div',
+    { class: 'modal swim-rules' },
+    h(
+      'div',
+      {
+        class: 'card',
+        role: 'dialog',
+        ariaLabel: t('swimRulesTitle'),
+      } as Partial<HTMLDivElement>,
+      h('h2', {}, t('swimRulesTitle')),
+      h('p', { class: 'muted' }, t('swimRulesNote')),
+      ...switches,
+      h(
+        'div',
+        { class: 'buttons' },
+        h('button', { type: 'button', textContent: t('close'), onclick: close }),
+        start
+          ? h('button', {
+              type: 'button',
+              class: 'primary',
+              textContent: t('swimRulesStart'),
+              onclick: () => {
+                close()
+                start()
+              },
+            })
+          : null,
+      ),
+    ),
+  )
+  modal.addEventListener('click', (event) => {
+    if (event.target === modal) close()
+  })
+  document.body.append(modal)
+  return modal
+}
+
+/** The rules this device chose for Schwimmen, for a game started now. */
+export function chosenSwimRules(): SwimRules {
+  return settings().swimRules
 }

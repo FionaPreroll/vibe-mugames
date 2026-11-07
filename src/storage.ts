@@ -2,13 +2,14 @@ import { cleanName } from '@fionapreroll/p2p'
 import { type CameraChoice, parseCameraChoice } from '@fionapreroll/p2p/qr'
 import { isToken, randomToken } from '@fionapreroll/p2p/room'
 import { type GameId, isGameId } from './core/board'
+import { DEFAULT_SWIM_RULES, parseSwimRules, type SwimRules } from './core/schwimmen'
 import type { Language } from './i18n'
 import { DEFAULT_THEME, isThemeChoice, type ThemeChoice } from './theme'
 
 /**
  * What this phone remembers, in the browser's local storage: the player's name, the language,
  * whether the app and the website look for updates, whether to buzz on the player's turn, the
- * games chosen lately, the colour theme, the camera last used for scanning with its zoom and
+ * games chosen lately, the colour theme, the rules chosen for Schwimmen, the camera last used for scanning with its zoom and
  * brightness, who last played on this device, and the token with which a player gets their place back. Everything read is
  * checked.
  */
@@ -43,6 +44,8 @@ export interface Settings {
   readonly recentGames: readonly GameId[]
   /** The colour theme, or 'seasons' for the one the calendar suggests (see src/theme.ts). */
   readonly theme: ThemeChoice
+  /** The rules this device last chose for Schwimmen, where players play it differently. */
+  readonly swimRules: SwimRules
 }
 
 /** As many games as the chooser shows as played lately. */
@@ -64,6 +67,7 @@ const DEFAULTS: Settings = {
   vibrate: true,
   recentGames: [],
   theme: DEFAULT_THEME,
+  swimRules: DEFAULT_SWIM_RULES,
 }
 
 function read(key: string): unknown {
@@ -99,6 +103,7 @@ export function parseSettings(value: unknown): Settings {
     vibrate,
     recentGames,
     theme,
+    swimRules,
   } = value as Record<string, unknown>
   return {
     name: typeof name === 'string' ? cleanName(name, '') : '',
@@ -119,6 +124,7 @@ export function parseSettings(value: unknown): Settings {
       ? [...new Set(recentGames.filter(isGameId))].slice(0, MAX_RECENT)
       : [],
     theme: isThemeChoice(theme) ? theme : DEFAULT_THEME,
+    swimRules: parseSwimRules(swimRules),
   }
 }
 

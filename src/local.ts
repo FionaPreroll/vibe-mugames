@@ -1,5 +1,5 @@
 import type { GameId, Move } from './core/board'
-import { Table, type TableState } from './core/table'
+import { type GameRules, Table, type TableState } from './core/table'
 import type { TableHost } from './net/session'
 import { random } from './random'
 
@@ -56,8 +56,8 @@ export class LocalTable implements TableHost {
     return taken
   }
 
-  choose(game: GameId): boolean {
-    const started = this.table.choose(game)
+  choose(game: GameId, rules?: GameRules): boolean {
+    const started = this.table.choose(game, rules)
     if (started) this.onChange()
     return started
   }

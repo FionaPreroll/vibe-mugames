@@ -19,6 +19,11 @@ import { type Card, deck, isCard, RANKS, rankOf, SUITS, shuffle, suitOf } from '
  *   plays: they swim. Whoever loses while swimming is out.
  * - The deal moves on to the next player still in, and the player after the dealer starts.
  *
+ * Three rules can be chosen before a game (`SwimRules`): whether a round in which everyone holds
+ * as many points costs nobody a coin or everyone; whether three aces are a Feuer, which counts 33,
+ * is shown at once, and costs everyone else a coin; and whether knocking is allowed before every
+ * player has had a turn.
+ *
  * Cards are numbered as in Miau-Miau (`miaumiau.ts`): suit times 13 plus rank, 5 the seven.
  */
 
@@ -33,6 +38,32 @@ export const SCHNAUZ = 31
 /** What three cards of the same rank count. */
 export const THREE_OF_A_KIND = 30.5
 
+/** What three aces count when they are a Feuer. */
+export const FIRE = 33
+
+/** The rules chosen for a game, where players play Schwimmen differently. */
+export interface SwimRules {
+  /** When everyone holds as many points, nobody loses a coin (true) or everyone does (false). */
+  readonly tieSafe: boolean
+  /** Three aces are a Feuer: 33, shown at once, and everyone else loses a coin. */
+  readonly fire: boolean
+  /** Knocking is allowed from the first turn on (true), or once everyone has had a turn. */
+  readonly knockFirst: boolean
+}
+
+export const DEFAULT_SWIM_RULES: SwimRules = { tieSafe: true, fire: false, knockFirst: true }
+
+/** Rules read from anywhere, checked: what does not fit is the default. */
+export function parseSwimRules(value: unknown): SwimRules {
+  if (typeof value !== 'object' || value === null) return DEFAULT_SWIM_RULES
+  const { tieSafe, fire, knockFirst } = value as Record<string, unknown>
+  return {
+    tieSafe: typeof tieSafe === 'boolean' ? tieSafe : DEFAULT_SWIM_RULES.tieSafe,
+    fire: typeof fire === 'boolean' ? fire : DEFAULT_SWIM_RULES.fire,
+    knockFirst: typeof knockFirst === 'boolean' ? knockFirst : DEFAULT_SWIM_RULES.knockFirst,
+  }
+}
+
 const ACE = RANKS - 1
 const TEN = 8
 
@@ -43,11 +74,16 @@ export function points(card: Card): number {
   return rank >= TEN ? 10 : rank + 2
 }
 
-/** What a hand of three counts: its best suit, or 30½ for three of a rank. */
-export function score(hand: readonly Card[]): number {
+/**
+ * What a hand of three counts: its best suit, or 30½ for three of a rank; with `fire`, three
+ * aces count 33.
+ */
+export function score(hand: readonly Card[], fire = false): number {
   const [a, b, c] = hand
   if (hand.length === HAND && a !== undefined && b !== undefined && c !== undefined) {
-    if (rankOf(a) === rankOf(b) && rankOf(b) === rankOf(c)) return THREE_OF_A_KIND
+    if (rankOf(a) === rankOf(b) && rankOf(b) === rankOf(c)) {
+      return fire && rankOf(a) === ACE ? FIRE : THREE_OF_A_KIND
+    }
   }
   let best = 0
   for (let suit = 0; suit < SUITS; suit++) {
@@ -61,7 +97,7 @@ export function score(hand: readonly Card[]): number {
 
 /** The suit a hand counts in, or null for three of a rank (or no cards). */
 export function bestSuit(hand: readonly Card[]): number | null {
-  if (hand.length === 0 || score(hand) === THREE_OF_A_KIND) return null
+  if (hand.length === 0 || score(hand) >= THREE_OF_A_KIND) return null
   let best = 0
   let found = 0
   for (let suit = 0; suit < SUITS; suit++) {
@@ -109,15 +145,19 @@ export function decode(numbers: readonly number[]): SwimMove | undefined {
     : undefined
 }
 
-/** Why a round ended: a knock, a 31 shown, or a middle nobody wanted with too few cards left. */
-export type RoundEnd = 'knock' | 'schnauz' | 'passes'
+/**
+ * Why a round ended: a knock, a 31 shown, a Feuer shown, or a middle nobody wanted with too few
+ * cards left.
+ */
+export type RoundEnd = 'knock' | 'schnauz' | 'fire' | 'passes'
+export const ROUND_ENDS: readonly RoundEnd[] = ['knock', 'schnauz', 'fire', 'passes']
 
 /** How the last round ended, shown to everyone: every hand still in, and who lost a coin. */
 export interface SwimReveal {
   /** The cards each seat held at the end; none for those already out. */
   readonly hands: readonly (readonly Card[])[]
   readonly why: RoundEnd
-  /** Who knocked, or showed 31; null when the round ended by passing. */
+  /** Who knocked, or showed 31 or a Feuer; null when the round ended by passing. */
   readonly by: number | null
   /** The seats who lost, with the fewest points: a coin each, or their place if swimming. */
   readonly losers: readonly number[]
@@ -125,6 +165,7 @@ export interface SwimReveal {
 
 /** The whole game, as only the host knows it. */
 export interface SwimState {
+  readonly rules: SwimRules
   /** Coins left, by seat. */
   readonly coins: readonly number[]
   /** Seats who lost while swimming, and are out. */
@@ -149,6 +190,7 @@ export interface SwimState {
 
 /** What one seat may see: their own cards, the middle, and what everyone may know. */
 export interface SwimView {
+  readonly rules: SwimRules
   /** This seat's cards; none for those who watch, or are out. */
   readonly hand: readonly Card[]
   readonly middle: readonly Card[]
@@ -179,13 +221,21 @@ function nextIn(out: readonly boolean[], seat: number): number {
   return seat
 }
 
-/** A new game: everyone gets three coins, and the last seat deals, so that seat 0 starts. */
-export function start(seats: number, random: () => number): SwimState {
+/**
+ * A new game with the rules chosen: everyone gets three coins, and the last seat deals, so that
+ * seat 0 starts.
+ */
+export function start(
+  seats: number,
+  random: () => number,
+  rules: SwimRules = DEFAULT_SWIM_RULES,
+): SwimState {
   if (!Number.isInteger(seats) || seats < MIN_SWIM || seats > MAX_SWIM) {
     throw new RangeError(`Schwimmen is for ${MIN_SWIM} to ${MAX_SWIM} players`)
   }
   return deal(
     {
+      rules,
       coins: Array(seats).fill(COINS),
       out: Array(seats).fill(false),
       hands: [],
@@ -218,9 +268,18 @@ function deal(state: SwimState, random: () => number): SwimState {
     passes: 0,
     turns: 0,
   }
-  // A hand dealt with 31 is shown at once.
-  const lucky = playing(dealt).find((seat) => score(hands[seat] ?? []) === SCHNAUZ)
-  return lucky === undefined ? dealt : endRound(dealt, 'schnauz', lucky, random)
+  // A hand dealt with 31, or a Feuer, is shown at once.
+  for (const seat of playing(dealt)) {
+    const shown = shownAtOnce(dealt, seat)
+    if (shown) return endRound(dealt, shown, seat, random)
+  }
+  return dealt
+}
+
+/** Whether a seat's hand ends the round at once: a Feuer, where it counts, or 31. */
+function shownAtOnce(state: SwimState, seat: number): 'fire' | 'schnauz' | null {
+  const points = score(state.hands[seat] ?? [], state.rules.fire)
+  return points === FIRE ? 'fire' : points === SCHNAUZ ? 'schnauz' : null
 }
 
 /** Shows every hand: the fewest points lose, then the next round is dealt, or the game is won. */
@@ -231,9 +290,19 @@ function endRound(
   random: () => number,
 ): SwimState {
   const seats = playing(state)
-  const scores = seats.map((seat) => score(state.hands[seat] ?? []))
+  const scores = seats.map((seat) => score(state.hands[seat] ?? [], state.rules.fire))
   const low = Math.min(...scores)
-  const losers = scores.every((s) => s === low) ? [] : seats.filter((_, i) => scores[i] === low)
+  const tied = scores.every((s) => s === low)
+  let losers =
+    why === 'fire'
+      ? seats.filter((seat) => seat !== by)
+      : tied && state.rules.tieSafe
+        ? []
+        : seats.filter((_, i) => scores[i] === low)
+  // Nobody loses a round that would put everyone out: it is played again.
+  if (losers.length === seats.length && losers.every((seat) => state.coins[seat] === 0)) {
+    losers = []
+  }
   const coins = state.coins.map((n, seat) => (losers.includes(seat) && n > 0 ? n - 1 : n))
   const out = state.out.map(
     (out, seat) => out || (losers.includes(seat) && (state.coins[seat] ?? 0) === 0),
@@ -263,7 +332,7 @@ export function allowed(view: SwimView, seat: number, move: SwimMove): boolean {
     case 'pass':
       return true
     case 'knock':
-      return view.knocker === null
+      return view.knocker === null && (view.rules.knockFirst || view.turns >= playing(view).length)
   }
 }
 
@@ -307,7 +376,8 @@ export function play(
   } else after = { ...after, passes: state.passes + 1 }
 
   if (move.kind === 'swap' || move.kind === 'swapAll') {
-    if (score(after.hands[seat] ?? []) === SCHNAUZ) return endRound(after, 'schnauz', seat, random)
+    const shown = shownAtOnce(after, seat)
+    if (shown) return endRound(after, shown, seat, random)
   }
   if (after.knocker === null && after.passes >= playing(after).length) {
     // Nobody wanted the middle: new cards, if there are enough.
@@ -331,6 +401,7 @@ export function outcome(state: SwimState): number | null {
 /** What `seat` may see of the game; a seat of -1, or any that does not play, only watches. */
 export function view(state: SwimState, seat: number): SwimView {
   return {
+    rules: state.rules,
     hand: state.hands[seat] ?? [],
     middle: state.middle,
     coins: state.coins,

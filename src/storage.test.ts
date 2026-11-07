@@ -16,6 +16,7 @@ describe('settings from storage', () => {
       vibrate: true,
       recentGames: [],
       theme: 'seasons',
+      swimRules: { tieSafe: true, fire: false, knockFirst: true },
     })
     expect(
       parseSettings({ language: 'fr', checkUpdates: 'yes', webUpdates: 1, localSplit: 1 }),
@@ -24,6 +25,16 @@ describe('settings from storage', () => {
       checkUpdates: false,
       webUpdates: false,
       localSplit: false,
+    })
+  })
+
+  it('keeps the rules chosen for Schwimmen, each that fits', () => {
+    const swimRules = { tieSafe: false, fire: true, knockFirst: false }
+    expect(parseSettings({ swimRules }).swimRules).toEqual(swimRules)
+    expect(parseSettings({ swimRules: { fire: true, tieSafe: 'no' } }).swimRules).toEqual({
+      tieSafe: true,
+      fire: true,
+      knockFirst: true,
     })
   })
 

@@ -9,7 +9,7 @@ import {
   type Pairing,
 } from '@fionapreroll/p2p/room'
 import type { GameId, Move } from '../core/board'
-import { Table, type TableState } from '../core/table'
+import { type GameRules, Table, type TableState } from '../core/table'
 import { log } from '../log'
 import { random } from '../random'
 import { type NetSource, rememberNet } from './netlog'
@@ -49,8 +49,8 @@ export interface Seat extends NetSource {
 
 /** What whoever keeps the table does between games: the host's phone, or a table on one device. */
 export interface TableHost {
-  /** Starts a game with the next players in the queue; false if too few are here. */
-  choose(game: GameId): boolean
+  /** Starts a game with the next players in the queue and the rules chosen; false if too few. */
+  choose(game: GameId, rules?: GameRules): boolean
   /** The same game again, once one is over. */
   rematch(): void
   /** Back to the lobby, to choose another game. */
@@ -144,8 +144,8 @@ export class HostSeat implements Seat, TableHost {
     return this.room.lastTest()
   }
 
-  choose(game: GameId): boolean {
-    const started = this.table.choose(game)
+  choose(game: GameId, rules?: GameRules): boolean {
+    const started = this.table.choose(game, rules)
     if (started) log('table', `started ${game}`)
     if (started) this.onChange()
     return started

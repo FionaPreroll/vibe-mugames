@@ -290,6 +290,7 @@ const en = {
   swimMiddle: 'The middle',
   swimPoints: '{n} in {suit}',
   swimThree: '30½: three of a rank',
+  swimFire: '33: a Feuer!',
   swimSwapAll: 'Swap all three',
   swimPass: 'Pass',
   swimKnock: 'Knock',
@@ -332,6 +333,21 @@ const en = {
   hiddenCardsNotice:
     'Your cards stay hidden until you tap “Show my cards”: the others look away while you do.',
   takeOverCards: 'I am {name}: show my cards',
+  swimRulesTitle: 'Rules of play for Schwimmen',
+  swimRulesNote:
+    'Schwimmen is played in many ways. Choose how you play it: this device remembers it for the next game.',
+  swimRuleTieSafe: 'When everyone holds as many points, nobody loses a coin (off: everyone does)',
+  swimRuleFire: 'Feuer: three aces count 33, are shown at once, and everyone else loses a coin',
+  swimRuleKnockFirst:
+    'Knocking is allowed from the first turn on (off: once everyone has had a turn)',
+  swimRulesStart: 'Play Schwimmen',
+  swimHelpFire: 'Feuer: three aces count 33, are shown at once, and everyone else loses a coin.',
+  swimHelpKnockLater:
+    'Knock when your hand is good, once everyone has had a turn: everyone else has one more turn, then all hands are shown. Whoever gets 31 shows it at once.',
+  swimHelpTieSafe: 'When everyone holds as many points, nobody loses a coin.',
+  swimHelpTieAll: 'When everyone holds as many points, everyone loses a coin.',
+  swimEndFire: '{name} showed a Feuer: three aces!',
+  swimFireLoses: 'Everyone else loses a coin.',
   werwolf: 'Werewolf',
   roleWolf: 'werewolf',
   roleSeer: 'seer',
@@ -570,6 +586,8 @@ const en = {
     'Knock when your hand is good: everyone else has one more turn, then all hands are shown. Whoever gets 31 shows it at once.',
   rulesSchwimmen5:
     'The fewest points lose a coin. Without a coin you swim, and if you lose again you are out. The last one still in wins.',
+  rulesSchwimmen6:
+    'Players play Schwimmen in many ways: whoever keeps the table chooses with ⚙ in the game chooser what a tie costs, whether three aces are a Feuer, and when knocking is allowed.',
   rulesFourinarow1:
     'Take turns dropping a disc into a column of the upright board: it falls down to the lowest free hole.',
   rulesFourinarow2:
@@ -1278,6 +1296,7 @@ const de: Texts = {
   swimMiddle: 'Die Mitte',
   swimPoints: '{n} in {suit}',
   swimThree: '30½: drei gleiche',
+  swimFire: '33: ein Feuer!',
   swimSwapAll: 'Alle drei tauschen',
   swimPass: 'Schieben',
   swimKnock: 'Klopfen',
@@ -1321,6 +1340,24 @@ const de: Texts = {
   hiddenCardsNotice:
     'Deine Karten bleiben verborgen, bis du auf „Meine Karten zeigen“ tippst: Die anderen schauen dann weg.',
   takeOverCards: 'Ich bin {name}: meine Karten zeigen',
+  swimRulesTitle: 'Spielregeln für Schwimmen',
+  swimRulesNote:
+    'Schwimmen wird auf viele Arten gespielt. Wählt, wie ihr spielt: Dieses Gerät merkt es sich für das nächste Spiel.',
+  swimRuleTieSafe:
+    'Haben alle gleich viele Punkte, verliert niemand eine Münze (aus: alle verlieren eine)',
+  swimRuleFire:
+    'Feuer: Drei Asse zählen 33, werden sofort aufgedeckt, und alle anderen verlieren eine Münze',
+  swimRuleKnockFirst:
+    'Klopfen ist schon ab dem ersten Zug erlaubt (aus: erst, wenn jeder einmal dran war)',
+  swimRulesStart: 'Schwimmen spielen',
+  swimHelpFire:
+    'Feuer: Drei Asse zählen 33, werden sofort aufgedeckt, und alle anderen verlieren eine Münze.',
+  swimHelpKnockLater:
+    'Klopfe, wenn deine Hand gut ist, sobald jeder einmal dran war: Alle anderen sind noch einmal dran, dann wird aufgedeckt. Wer 31 hat, deckt sofort auf.',
+  swimHelpTieSafe: 'Haben alle gleich viele Punkte, verliert niemand eine Münze.',
+  swimHelpTieAll: 'Haben alle gleich viele Punkte, verlieren alle eine Münze.',
+  swimEndFire: '{name} hat ein Feuer aufgedeckt: drei Asse!',
+  swimFireLoses: 'Alle anderen verlieren eine Münze.',
   werwolf: 'Werwolf',
   roleWolf: 'Werwolf',
   roleSeer: 'Seherin',
@@ -1561,6 +1598,8 @@ const de: Texts = {
     'Klopfe, wenn deine Hand gut ist: Alle anderen sind noch einmal dran, dann wird aufgedeckt. Wer 31 hat, deckt sofort auf.',
   rulesSchwimmen5:
     'Die wenigsten Punkte kosten eine Münze. Ohne Münze schwimmst du, und verlierst du dann noch einmal, bist du raus. Wer als Letzter übrig ist, gewinnt.',
+  rulesSchwimmen6:
+    'Schwimmen wird auf viele Arten gespielt: Wer den Tisch hat, wählt mit ⚙ in der Spieleauswahl, was ein Gleichstand kostet, ob drei Asse ein Feuer sind, und ab wann man klopfen darf.',
   rulesFourinarow1:
     'Werft abwechselnd eine Scheibe in eine Spalte des stehenden Bretts: Sie fällt bis ins unterste freie Loch.',
   rulesFourinarow2:

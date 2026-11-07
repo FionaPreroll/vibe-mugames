@@ -294,3 +294,31 @@ test('two take turns at Ludo on one screen, rolling until a piece comes out', as
   // Only a six brings a piece out, and a six rolls again.
   await expect(page.locator('.hint')).toContainText(['A six: roll again.'])
 })
+
+test('the rules of play for Schwimmen are chosen in the chooser, and remembered', async ({
+  browser,
+}) => {
+  const page = await phone(browser, 'Ada')
+  await startLocal(page, ['Ada', 'Bo'], true)
+  const card = page.getByRole('group', { name: 'Schwimmen' })
+  await card.getByRole('button', { name: 'Rules of play for Schwimmen' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Rules of play for Schwimmen' })
+  const fire = dialog.getByLabel(/^Feuer/)
+  await expect(fire).not.toBeChecked()
+  await fire.check()
+  await dialog.getByLabel(/^Knocking is allowed/).uncheck()
+  await dialog.getByRole('button', { name: 'Play Schwimmen' }).click()
+  await expect(dialog).toHaveCount(0)
+  // The game is played with them: the help says so, and nobody may knock at once.
+  const pane = page.getByRole('region', { name: 'Ada' })
+  await expect(pane.locator('.swim-help')).toContainText('Feuer: three aces count 33')
+  await expect(pane.locator('.swim-help')).toContainText('once everyone has had a turn')
+  await expect(page.getByRole('button', { name: 'Knock' })).toHaveCount(0)
+  // The device remembers them for the next game.
+  await page.getByRole('button', { name: 'Stop playing' }).click()
+  await page.getByRole('button', { name: 'Start' }).click()
+  // Schwimmen is among the games played lately now, too.
+  await card.first().getByRole('button', { name: 'Rules of play for Schwimmen' }).click()
+  await expect(dialog.getByLabel(/^Feuer/)).toBeChecked()
+  await expect(dialog.getByLabel(/^When everyone holds/)).toBeChecked()
+})

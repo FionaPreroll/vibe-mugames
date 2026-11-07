@@ -4,18 +4,22 @@ import { type Card, RANKS } from './miaumiau'
 import {
   bestSuit,
   COINS,
+  DEFAULT_SWIM_RULES,
   decode,
   encode,
+  FIRE,
   KNOCK_CODE,
   legal,
   moves,
   PASS_CODE,
+  parseSwimRules,
   play,
   playing,
   points,
   SCHNAUZ,
   SWAP_ALL_CODE,
   type SwimMove,
+  type SwimRules,
   type SwimState,
   score,
   start,
@@ -37,8 +41,14 @@ function seeded(seed: number): () => number {
 }
 
 /** A round set up by hand, for seats with these hands, the middle as given, seat 0 to move. */
-function table(hands: Card[][], middle: Card[], stock: Card[] = []): SwimState {
+function table(
+  hands: Card[][],
+  middle: Card[],
+  stock: Card[] = [],
+  rules: Partial<SwimRules> = {},
+): SwimState {
   return {
+    rules: { ...DEFAULT_SWIM_RULES, ...rules },
     coins: hands.map(() => COINS),
     out: hands.map(() => false),
     hands,
@@ -256,15 +266,82 @@ describe('a game of Schwimmen', () => {
     expect(view(state, -1).hand).toEqual([])
   })
 
+  it('takes everyone’s coin when all hold as many points, if so chosen', () => {
+    const state = table(
+      [
+        [card(0, 'A'), card(0, '9'), card(1, '7')],
+        [card(2, 'A'), card(2, '9'), card(3, '7')],
+      ],
+      [card(0, '8'), card(1, '8'), card(2, '8')],
+      [],
+      { tieSafe: false },
+    )
+    const shown = play(play(state, 0, { kind: 'knock' }, seeded(4)), 1, { kind: 'pass' }, seeded(4))
+    expect(shown.reveal?.losers).toEqual([0, 1])
+    expect(shown.coins).toEqual([2, 2])
+    // Unless that would put everyone out: then the round costs nothing.
+    const swimming = { ...state, coins: [0, 0] }
+    const again = play(play(swimming, 0, { kind: 'knock' }, never), 1, { kind: 'pass' }, never)
+    expect(again.reveal?.losers).toEqual([])
+    expect(again.out).toEqual([false, false])
+  })
+
+  it('makes three aces a Feuer, if so chosen: 33, shown at once, and everyone else pays', () => {
+    const aces = [card(0, 'A'), card(1, 'A'), card(3, 'A')]
+    expect(score(aces)).toBe(THREE_OF_A_KIND)
+    expect(score(aces, true)).toBe(FIRE)
+    const hands = [
+      [card(0, 'A'), card(1, 'A'), card(1, '7')],
+      [card(2, 'K'), card(2, 'Q'), card(2, 'J')],
+      [card(3, '7'), card(3, '8'), card(0, '9')],
+    ]
+    const middle = [card(3, 'A'), card(1, '8'), card(2, '8')]
+    const move: SwimMove = { kind: 'swap', card: card(1, '7'), middle: card(3, 'A') }
+    const fire = play(table(hands, middle, [], { fire: true }), 0, move, never)
+    expect(fire.reveal).toMatchObject({ why: 'fire', by: 0, losers: [1, 2] })
+    expect(fire.coins).toEqual([3, 2, 2])
+    // Without it, three aces are 30½, and the game goes on.
+    const plain = play(table(hands, middle), 0, move, never)
+    expect(plain.reveal).toBeNull()
+    expect(plain.turn).toBe(1)
+  })
+
+  it('lets nobody knock before everyone had a turn, if so chosen', () => {
+    const hands = [
+      [card(0, 'A'), card(0, 'K'), card(1, '7')],
+      [card(2, '7'), card(3, '8'), card(1, '9')],
+    ]
+    const state = table(hands, [card(0, '8'), card(1, '8'), card(2, '8')], [], {
+      knockFirst: false,
+    })
+    expect(legal(state, 0, { kind: 'knock' })).toBe(false)
+    const once = play(state, 0, { kind: 'pass' }, never)
+    expect(legal(once, 1, { kind: 'knock' })).toBe(false)
+    const twice = play(once, 1, { kind: 'swapAll' }, never)
+    expect(legal(twice, 0, { kind: 'knock' })).toBe(true)
+    expect(legal(table(hands, []), 0, { kind: 'knock' })).toBe(true)
+  })
+
+  it('reads chosen rules, and takes the default for anything else', () => {
+    expect(parseSwimRules({ tieSafe: false, fire: true, knockFirst: false })).toEqual({
+      tieSafe: false,
+      fire: true,
+      knockFirst: false,
+    })
+    expect(parseSwimRules({ fire: 'yes' })).toEqual(DEFAULT_SWIM_RULES)
+    expect(parseSwimRules(null)).toEqual(DEFAULT_SWIM_RULES)
+  })
+
   it('always ends with one winner, whatever legal moves are played', () => {
     fc.assert(
       fc.property(
         fc.integer({ min: 2, max: 8 }),
         fc.integer(),
         fc.array(fc.nat(1000), { minLength: 2000, maxLength: 2000 }),
-        (seats, seed, picks) => {
+        fc.record({ tieSafe: fc.boolean(), fire: fc.boolean(), knockFirst: fc.boolean() }),
+        (seats, seed, picks, rules) => {
           const random = seeded(seed)
-          let state = start(seats, random)
+          let state = start(seats, random, rules)
           for (const pick of picks) {
             if (state.winner !== null) break
             const all = moves(state)

@@ -243,7 +243,7 @@ test('Miau-Miau on a split screen', async ({ browser }) => {
 test('Schwimmen on a split screen', async ({ browser }) => {
   const page = await device(browser, LAPTOP)
   await local(page, NAMES.slice(0, 3), true)
-  await page.getByRole('button', { name: 'Schwimmen' }).click()
+  await page.getByRole('button', { name: 'Schwimmen', exact: true }).click()
   // Two turns played, then Cy looks at her cards and picks one to swap.
   for (const name of ['Ada', 'Bo']) {
     const pane = page.getByRole('region', { name })

@@ -141,3 +141,27 @@ describe('Schwimmen at the table', () => {
     for (const value of bad) expect(parseState(value)).toBeUndefined()
   })
 })
+
+describe('the rules chosen for Schwimmen', () => {
+  it('go with the game to every phone', () => {
+    const t = table(['Ada', 'Bo'])
+    const rules = { tieSafe: false, fire: true, knockFirst: false }
+    expect(t.choose('schwimmen', { swim: rules })).toBe(true)
+    expect(t.state(1).swim?.rules).toEqual(rules)
+    expect(parseState(wire(t.state(1)))?.swim?.rules).toEqual(rules)
+    // Nobody may knock on the very first turn.
+    expect(t.move(0, 'schwimmen', 0, swim.encode({ kind: 'knock' }))).toBe(false)
+    // Without rules chosen, a game is played the usual way.
+    expect(t.choose('schwimmen')).toBe(true)
+    expect(t.state(0).swim?.rules).toEqual(swim.DEFAULT_SWIM_RULES)
+  })
+
+  it('are turned down when they are not all yes or no', () => {
+    const t = table(['Ada', 'Bo'])
+    t.choose('schwimmen')
+    const state = wire(t.state(0))
+    for (const rules of [null, {}, { ...state.swim.rules, fire: 1 }]) {
+      expect(parseState({ ...state, swim: { ...state.swim, rules } })).toBeUndefined()
+    }
+  })
+})

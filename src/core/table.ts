@@ -125,6 +125,11 @@ export function playerToMove(state: TableState): number | null {
   return turn === undefined || turn === null ? null : (state.seats[turn] ?? null)
 }
 
+/** The rules chosen for a game, in games that players play in more than one way. */
+export interface GameRules {
+  readonly swim?: swim.SwimRules
+}
+
 export interface TableOptions {
   /** Everyone plays on one device: the party games are played the way they are there. */
   readonly together?: boolean
@@ -148,6 +153,8 @@ export class Table {
   private ludo: ludo.LudoState | null = null
   private cards: miau.MiauState | null = null
   private swim: swim.SwimState | null = null
+  /** The rules the game on the table was chosen with, kept for a rematch. */
+  private rules: GameRules = {}
   private sea: sea.SeaState | null = null
   private dice: maex.MaexState | null = null
   private village: wolf.WolfState | null = null
@@ -187,14 +194,18 @@ export class Table {
     this.players = this.players.map((p) => (p.id === id ? { ...p, away: true } : p))
   }
 
-  /** Starts a game with the first players in the queue who are here; false if too few are. */
-  choose(game: GameId): boolean {
+  /**
+   * Starts a game with the first players in the queue who are here, with the rules chosen for
+   * it; false if too few are.
+   */
+  choose(game: GameId, rules: GameRules = {}): boolean {
     const here = this.queue.filter((id) => this.players.some((p) => p.id === id && !p.away))
     const { min, max } = seatRange(game)
     const seats = here.slice(0, max)
     if (seats.length < min) return false
     this.game = game
     this.seats = seats
+    this.rules = rules
     this.begin()
     return true
   }
@@ -347,7 +358,7 @@ export class Table {
       const losers = played.filter((id) => id !== winner)
       this.queue = [...(winner === undefined ? [] : [winner]), ...others, ...losers]
     }
-    return this.choose(this.game)
+    return this.choose(this.game, this.rules)
   }
 
   /** Back to the lobby, to choose another game. */
@@ -595,7 +606,8 @@ export class Table {
     this.position = isBoardGame(game) ? GAMES[game].start(this.seats.length) : null
     this.ludo = game === 'ludo' ? ludo.start(this.seats.length) : null
     this.cards = game === 'miaumiau' ? miau.deal(this.seats.length, this.random) : null
-    this.swim = game === 'schwimmen' ? swim.start(this.seats.length, this.random) : null
+    this.swim =
+      game === 'schwimmen' ? swim.start(this.seats.length, this.random, this.rules.swim) : null
     this.sea = game === 'seeschlacht' ? sea.start() : null
     this.dice = game === 'maexchen' ? maex.start(this.seats.length) : null
     this.village = game === 'werwolf' ? wolf.deal(this.seats.length, this.random) : null

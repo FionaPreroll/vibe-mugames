@@ -38,7 +38,7 @@ import * as wolf from '../core/werwolf'
  * times a second. Raise PROTOCOL whenever any of it changes, so phones of different versions
  * refuse to play together instead of misreading each other.
  */
-export const PROTOCOL = 15
+export const PROTOCOL = 16
 
 /**
  * What a player at the board of a game in real time wants now, sent many times a second, of
@@ -836,7 +836,16 @@ function parseSwim(value: unknown, seats: number): swim.SwimView | undefined {
   if (!isWhole(value.turns, 0, MAX_MOVES)) return undefined
   const reveal = value.reveal === null ? null : parseSwimReveal(value.reveal, seats)
   if (reveal === undefined) return undefined
+  const rules = value.rules
+  if (!isObject(rules)) return undefined
+  const { tieSafe, fire, knockFirst } = rules
+  if (![tieSafe, fire, knockFirst].every((rule) => typeof rule === 'boolean')) return undefined
   return {
+    rules: {
+      tieSafe: tieSafe as boolean,
+      fire: fire as boolean,
+      knockFirst: knockFirst as boolean,
+    },
     hand,
     middle,
     coins,
@@ -861,7 +870,7 @@ function parseSwimReveal(value: unknown, seats: number): swim.SwimReveal | undef
   if (hands?.length !== seats) return undefined
   const all = hands.flat()
   if (new Set(all).size !== all.length) return undefined
-  const why = (['knock', 'schnauz', 'passes'] as const).find((w) => w === value.why)
+  const why = swim.ROUND_ENDS.find((w) => w === value.why)
   if (!why) return undefined
   const by = value.by
   if (by !== null && !isWhole(by, 0, seats - 1)) return undefined

@@ -89,7 +89,7 @@ test('two phones play Schwimmen: each sees only its own hand, and a knock shows 
   const bo = await phone(browser, 'Bo')
   await ada.getByRole('button', { name: 'Open a table' }).click()
   await seat(ada, bo)
-  await ada.getByRole('button', { name: 'Schwimmen' }).click()
+  await ada.getByRole('button', { name: 'Schwimmen', exact: true }).click()
   const hand = (page: typeof ada) => page.getByRole('group', { name: 'Your cards' })
   await expect(hand(ada).getByRole('button')).toHaveCount(3)
   await expect(hand(bo).getByRole('button')).toHaveCount(3)

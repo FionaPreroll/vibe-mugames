@@ -534,6 +534,18 @@ button {
   background: color-mix(in srgb, var(--bg) 85%, transparent);
 }
 
+/* The rules of play to choose, for a game played in more than one way, in the other corner. */
+.game-card .options-button {
+  position: absolute;
+  top: 0.35rem;
+  left: 0.35rem;
+  width: 2rem;
+  height: 2rem;
+  font-size: 1rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+}
+
 /* A game's name over its table, with the button for its rules beside it. */
 .game-title {
   display: flex;
@@ -1415,6 +1427,10 @@ button {
   align-items: center;
   gap: 0.6rem;
   color: var(--text);
+}
+
+.modal.swim-rules .toggle {
+  margin: 0.75rem 0;
 }
 
 .update progress {

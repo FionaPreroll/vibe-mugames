@@ -16,7 +16,7 @@ import { ludoHints, ludoView } from './ludo'
 import { playersText, rulesButton, thumbnail } from './rules'
 import { seaHint, seaStatus, seaToMove, seaView, shotText } from './sea'
 import { sketchStatus, sketchToMove, sketchView } from './sketch'
-import { swimHints, swimStatus, swimView } from './swim'
+import { chosenSwimRules, showSwimRules, swimHints, swimStatus, swimView } from './swim'
 import { villageStatus, villageToMove, villageView } from './village'
 import { whoStatus, whoToMove, whoView } from './who'
 import { wordsStatus, wordsToMove, wordsView } from './words'
@@ -71,6 +71,10 @@ export function gameChoices(
   local: boolean,
 ): HTMLElement {
   const here = state.players.filter((p) => !p.away).length
+  const start = (id: GameId) => {
+    rememberGame(id)
+    host?.choose(id, id === 'schwimmen' ? { swim: chosenSwimRules() } : {})
+  }
   const card = (id: GameId) => {
     const content = [
       h('span', { class: 'game-name' }, t(id)),
@@ -85,10 +89,7 @@ export function gameChoices(
             type: 'button',
             class: 'game-choice',
             disabled: here < seatRange(id).min,
-            onclick: () => {
-              rememberGame(id)
-              host.choose(id)
-            },
+            onclick: () => start(id),
           },
           ...content,
         )
@@ -102,6 +103,17 @@ export function gameChoices(
       thumbnail(id),
       h('span', { class: 'seats-badge', title: playersText(id) }, seatsText(id)),
       rulesButton(id, true),
+      // Games played in more than one way let whoever keeps the table choose how.
+      host && id === 'schwimmen'
+        ? h('button', {
+            type: 'button',
+            class: 'icon options-button',
+            textContent: '⚙',
+            ariaLabel: t('swimRulesTitle'),
+            title: t('swimRulesTitle'),
+            onclick: () => showSwimRules(here < seatRange(id).min ? null : () => start(id)),
+          })
+        : null,
     )
   }
   const section = (group: string, heading: TextKey, note: TextKey, games: readonly GameId[]) =>
